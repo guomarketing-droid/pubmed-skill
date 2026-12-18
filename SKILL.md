@@ -7,6 +7,8 @@ description: PubMed 医学文献深度检索技能：专业检索式生成（药
 
 从检索式生成到 Word 报告交付的一条龙医学文献检索技能。数据源：PubMed（MEDLINE，NCBI E-utilities，免费，无需 API Key）。
 
+**执行纪律：用现成脚本，不要现场写检索/报告脚本**——本技能已内置批量抓取（比逐条快 100 倍）、UTF-8-BOM、循证过滤器、Benchmark docx 样式，现场重写只会引入 bug。
+
 ## 快速开始（AI 执行路径）
 
 用户表达检索意图后，按以下顺序执行：
