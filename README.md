@@ -1,58 +1,73 @@
-# PubMed Skill · Claude Code 文献检索技能
+# PubMed 医学文献深度检索 Skill v2.0
 
-一句话让 Claude Code 完成 PubMed 文献检索与综述准备：多维检索策略、跨库自动去重、元数据提取、CSV 导出、引用生成（GB/T 7714 / Vancouver / APA）。
+用一句话让 AI 完成从"查文献"到"拿报告"的全部工作：生成专业检索式 → PubMed 高速检索 → Word 报告 + Excel 清单双交付 → 免费全文下载。
 
-## 安装
+## 一次检索，两份交付物
 
-把本仓库 clone 到 Claude Code 的 skills 目录：
+| 交付物 | 内容 |
+|--------|------|
+| **查询报告.docx** | 七章 Word 报告：检索概要 / 策略 / 统计 / 主题综述 / **重点文献 TOP5（可解释评分+IF 标注）** / 获取全文指引 / 下一步建议 |
+| **文献清单.csv** | 14 列全字段：标题 / 作者 / **通讯作者（含邮箱）** / 年份 / 期刊 / **证据类型** / **MeSH 主题词** / DOI / PMID / 摘要（含结构化标签）——Excel 双击直开 |
 
-```bash
-# 用户级（全局可用）
-git clone https://github.com/guomarketing-droid/pubmed-skill.git ~/.claude/skills/pubmed
+## 核心能力
 
-# 或项目级（仅当前项目）
-git clone https://github.com/guomarketing-droid/pubmed-skill.git .claude/skills/pubmed
+**1. 专业检索式生成（检索质量的分水岭）**
+AI 自动把口语需求扩展成专业检索式：药物名全拼+商品名+缩写 OR 组、同义词扩展、概念组间 AND。实测 GLP-1 主题：裸词 12,051 篇 → 专业检索式 19,275 篇，**召回 +59%**。
+
+**2. 循证分维度过滤**
+`--article_type` 一键限定 RCT / Meta-Analysis / Systematic Review / Practice Guideline——写综述、找指南、查循证证据时直接按证据等级取材。
+
+**3. 期刊 IF 与分区标注**
+内置 22,643 种期刊的 JCR2025 影响因子 + 中科院分区静态表（离线可用），报告 TOP5 自动显示「IF 25.8 Q1」，未收录的诚实标注、绝不编造。
+
+**4. 九级 OA 免费全文下载**
+说「下载全文」，九个免费合法渠道自动接力探测（Unpaywall → OpenAlex → Europe PMC → bioRxiv…），找到即停。生物医学文献走 Europe PMC 命中率尤其高（NIH 资助论文强制开放）。
+
+**5. 可解释评分，不是黑箱推荐**
+TOP5 评分规则透明：权威度 40%（IF 分档）+ 证据等级 30% + 时效 20% + 被引 10%。每篇附推荐理由。
+
+**6. 高速批量抓取**
+批量 efetch（200 PMID/请求），比逐条抓取快 10 倍以上；可选免费 NCBI API Key 再提速（3→10 次/秒）。
+
+## 使用示例
+
+```
+帮我查缺铁性贫血静脉铁剂的最新循证证据
+→ AI 生成专业检索式，检索，交付 Word 报告 + CSV
+
+下载前 5 篇的全文
+→ 九级渠道探测，免费的直接下载，付费墙的如实告知
+
+查 2020 年以来 GLP-1 受体激动剂治疗肥胖的 RCT 和 Meta 分析
+→ --article_type 循证过滤 + 年份限定
 ```
 
-依赖：`pip install requests`
+## 快速开始
 
-## 使用
-
-**对话方式**（装好技能后对 Claude 说）：
-- “帮我查一下 roxadustat 治疗 CKD 贫血的临床试验文献”
-- “文献检索：儿童地中海贫血铁营养管理，近 5 年”
-
-**命令行方式**：
+无需任何配置（API Key 全部可选）：
 
 ```bash
-python pubmed_search.py "iron deficiency anemia" -n 20 -y 5 -c gbt
+python report.py search --query "(semaglutide OR Ozempic) AND (obesity OR weight loss)" --years 5
+python download.py --file results/<本次结果>.json
 ```
 
-参数：`-n` 数量 / `-y` 回溯年数 / `-t` 文献类型过滤 / `-c` 引用格式（gbt / vancouver / apa）
+依赖：`pip install requests python-docx`（openpyxl 可选）
 
-## API Key（可选，不设也能用）
+## v2.0 相比 v1.0 的升级
 
-不带 key 匿名访问 3 次/秒，日常检索完全够用。想提速到 10 次/秒：
+| 维度 | v1.0（2026-09） | v2.0 |
+|------|----------------|------|
+| 检索式 | 用户裸词直传 | AI 生成专业 OR 组检索式（召回 +59%） |
+| 抓取速度 | 逐条 fetch（100 篇 40 秒+） | 批量 efetch（10 倍提速） |
+| 字段 | 8 列基础字段 | 14 列（+MeSH/证据类型/通讯作者/结构化摘要） |
+| IF 标注 | 无 | 22,643 刊 JCR2025+中科院分区 |
+| 交付物 | 仅 CSV | **Word 报告 + CSV 双交付** |
+| 评分 | 无排序 | 可解释评分 TOP5 |
+| 全文下载 | 无 | 九级 OA 决策树 |
+| 对话体验 | 结果列表 | 七段式结构化摘要+下一步引导 |
 
-1. 注册 NCBI 账号，免费申请 API Key：<https://www.ncbi.nlm.nih.gov/account/settings/>
-2. 设置环境变量：
+## 边界说明
 
-```bash
-# Windows（永久生效）
-setx NCBI_API_KEY "你的key"
-
-# macOS / Linux
-export NCBI_API_KEY="你的key"
-```
-
-## 文件说明
-
-| 文件 | 说明 |
-|---|---|
-| `SKILL.md` | 技能定义：多维检索策略、过滤器、布尔语法、故障排查 |
-| `pubmed_search.py` | 命令行检索工具：CSV 导出 + 引用生成 |
-| `search_thalassemia_iron.py` | 定制检索脚本示例（单主题深度检索） |
-
-## License
-
-MIT
+- 只检索 PubMed（英文）。中文文献请搭配 general-academic-search（万方中文主力）
+- 付费墙内文献无法获取全文（如实标注，建议机构图书馆）
+- 免费、无需注册、无配额限制
