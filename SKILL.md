@@ -1,11 +1,11 @@
 ---
 name: pubmed
 version: 3.3.0
-display_name: PubMed 医学文献深度检索
-display_name_en: PubMed Medical Literature Deep Search
-description: PubMed 医学文献深度检索技能：专业检索式生成（药物名全拼/缩写/OR 组扩展）、循证分维度检索（RCT/Meta/系统综述/指南四轮去重合并，综述场景一次取回 250+ 篇）、批量高速抓取、全字段解析（MeSH/结构化摘要/通讯作者）、期刊 IF 与中科院分区标注（22643 刊 JCR2025 静态表）、顶刊里程碑分层评分推荐 TOP5（附中文编译）、九级 OA 免费全文下载、Word 检索报告 + CSV/RIS/BibTeX/GB-T 7714/交互 HTML 多格式自动交付。用户说"查文献""查 PubMed""找论文""文献检索""写文献综述""找临床证据""download full text""查指南/共识/RCT/Meta 分析"，或提供疾病/药物/疗法主题要求检索医学文献、需要 PMID/DOI/IF 信息时，务必使用本技能——即使用户没有明确说 "PubMed" 也要用。
-description_zh: PubMed 医学文献深度检索：专业检索式自动生成（召回+59%）、循证分维度检索（RCT/Meta/指南四轮合并）、期刊 IF 分区标注、TOP5 可解释评分（附中文编译）、九级 OA 免费全文下载、Word 检索报告+CSV/RIS/BibTeX/GB-T 多格式交付。免费无配额，国内直连，即说"查文献"即可用。
-description_en: Deep PubMed medical literature search: professional query expansion (+59% recall), evidence-based multi-dimensional search (RCT/Meta/guideline rounds merged), journal IF & quartile annotation, explainable TOP5 ranking with Chinese translation, 9-channel free OA full-text download, Word report + CSV/RIS/BibTeX/GB-T multi-format delivery. Free, no quota, works without VPN.
+display_name: "PubMed 医学文献深度检索"
+display_name_en: "PubMed Medical Literature Deep Search"
+description: "PubMed 医学文献深度检索技能：专业检索式生成（药物名全拼/缩写/OR 组扩展）、循证分维度检索（RCT/Meta/系统综述/指南四轮去重合并，综述场景一次取回 250+ 篇）、批量高速抓取、全字段解析（MeSH/结构化摘要/通讯作者）、期刊 IF 与中科院分区标注（22643 刊 JCR2025 静态表）、顶刊里程碑分层评分推荐 TOP5（附中文编译）、九级 OA 免费全文下载、Word 检索报告 + CSV/RIS/BibTeX/GB-T 7714/交互 HTML 多格式自动交付。用户说「查文献」「查 PubMed」「找论文」「文献检索」「写文献综述」「找临床证据」「download full text」「查指南/共识/RCT/Meta 分析」，或提供疾病/药物/疗法主题要求检索医学文献、需要 PMID/DOI/IF 信息时，务必使用本技能——即使用户没有明确说 PubMed 也要用。"
+description_zh: "PubMed 医学文献深度检索：专业检索式自动生成（召回+59%）、循证分维度检索（RCT/Meta/指南四轮合并）、期刊 IF 分区标注、TOP5 可解释评分（附中文编译）、九级 OA 免费全文下载、Word 检索报告+CSV/RIS/BibTeX/GB-T 多格式交付。免费无配额，国内直连，即说「查文献」即可用。"
+description_en: "Deep PubMed medical literature search - professional query expansion (+59% recall), evidence-based multi-dimensional search (RCT/Meta/guideline rounds merged), journal IF and quartile annotation, explainable TOP5 ranking with Chinese translation, 9-channel free OA full-text download, Word report + CSV/RIS/BibTeX/GB-T multi-format delivery. Free, no quota, works without VPN."
 ---
 
 # PubMed 医学文献深度检索 v3.0
