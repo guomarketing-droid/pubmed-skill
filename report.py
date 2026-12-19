@@ -310,7 +310,7 @@ const out=D.map(p=>({...p,ev:ev(p)})).filter(p=>(!y||String(p.year)===y)&&(!t||p
 tb.innerHTML=out.map(row).join('');cnt.textContent=`${out.length} / ${D.length} 篇`;}
 [fYear,fType,fQ].forEach(x=>x.addEventListener('input',apply));apply();
 </script></body></html>"""
-    title = f"PubMed 检索报告：{query}"
+    title = "PubMed 文献检索报告"  # 标题保持简洁；检索主题在 meta 行与「检索概要」章展示
     meta_line = (f"{time.strftime('%Y-%m-%d %H:%M')} · pubmed skill v3.0 · {len(papers)} 篇"
                  + (f" · {meta.get('years', 10)}年回溯" if meta.get('years') else ''))
     page = (tpl.replace("__TITLE__", _h.escape(title))
@@ -374,11 +374,11 @@ def generate_docx_report(query, papers, meta, out_dir, translations=None, export
     doc = Document()
     style_document(doc)
 
-    h = doc.add_heading(f'PubMed 文献检索报告：{query}', level=0)
+    h = doc.add_heading('PubMed 文献检索报告', level=0)  # 简洁主标题；检索主题见「一、检索概要」检索式行
     for run in h.runs:
         run.font.color.rgb = THEME
         _cjk(run, '黑体')
-    sub = add_meta_line(doc, f"{ts} · pubmed skill v3.0 · {meta.get('years', 10)}年回溯 · 命中 {len(papers)} 篇")
+    sub = add_meta_line(doc, f"检索主题：{meta.get('name') or make_stem(query)} · {ts} · {meta.get('years', 10)}年回溯 · 命中 {len(papers)} 篇")
     sub.alignment = WD_ALIGN_PARAGRAPH.CENTER
 
     def section(t):
@@ -649,7 +649,7 @@ def run_pipeline(query, max_results=100, years=10, article_type=None, out_dir=No
     if not papers:
         print("0 结果，未生成交付物")
         return None
-    meta = {'years': years, 'article_type': article_type,
+    meta = {'years': years, 'article_type': article_type, 'name': name,
             'total_count': getattr(pubmed_search.search_pubmed, 'last_total', None) or len(papers),
             'max_results': max_results}
     if summary_file:
