@@ -111,6 +111,8 @@ description: PubMed 医学文献深度检索技能：专业检索式生成（药
 
 未配置任何 Key 时功能完整可用（检索/报告/大部分下载渠道）。
 
+**Key 安全铁律**：所有 Key（NCBI_API_KEY / LLM_API_KEY 等）只存使用者自己的环境变量（`setx` 或系统设置），**永不要写进 SKILL.md / 脚本 / .env 之外的任何 skill 文件**——skill 是公开分发的，文件内 Key 等于公开泄露。
+
 ## 脚本清单
 
 | 脚本 | 用途 |
