@@ -1,9 +1,9 @@
 ---
 name: pubmed
-description: PubMed 医学文献深度检索技能：专业检索式生成（药物名全拼/缩写/OR 组扩展）、循证分维度过滤（RCT/Meta/指南[pt]）、批量高速抓取、全字段解析（MeSH/结构化摘要/通讯作者）、期刊 IF 与中科院分区标注、可解释评分推荐 TOP5、九级 OA 免费全文下载、Word 检索报告自动交付。用户说"查文献""查 PubMed""找论文""文献检索""写文献综述""找临床证据""download full text""查指南/共识/RCT/Meta 分析"，或提供疾病/药物/疗法主题要求检索医学文献、需要 PMID/DOI/IF 信息时，务必使用本技能——即使用户没有明确说 "PubMed" 也要用。
+description: PubMed 医学文献深度检索技能：专业检索式生成（药物名全拼/缩写/OR 组扩展）、循证分维度过滤（RCT/Meta/指南[pt]）、批量高速抓取、全字段解析（MeSH/结构化摘要/通讯作者）、期刊 IF 与中科院分区标注、顶刊里程碑分层评分推荐 TOP5（附中文编译）、九级 OA 免费全文下载、Word 检索报告 + RIS/BibTeX/GB-T/交互 HTML 多格式自动交付。用户说"查文献""查 PubMed""找论文""文献检索""写文献综述""找临床证据""download full text""查指南/共识/RCT/Meta 分析"，或提供疾病/药物/疗法主题要求检索医学文献、需要 PMID/DOI/IF 信息时，务必使用本技能——即使用户没有明确说 "PubMed" 也要用。
 ---
 
-# PubMed 医学文献深度检索 v2.0
+# PubMed 医学文献深度检索 v3.0
 
 从检索式生成到 Word 报告交付的一条龙医学文献检索技能。数据源：PubMed（MEDLINE，NCBI E-utilities，免费，无需 API Key）。
 
@@ -18,13 +18,22 @@ description: PubMed 医学文献深度检索技能：专业检索式生成（药
 2. 一条龙检索：
    python report.py search --query "<专业检索式>" --years <N> --max_results <M>
    （可选 --article_type "Randomized Controlled Trial" 等循证过滤）
-3. 交付两份文件（自动生成，在 results/ 下）：
-   - 查询报告.docx  —— 七章 Word 报告：概要/策略/统计/主题综述/TOP5/获取全文/下一步
-   - 文献清单.csv   —— 14 列全字段（UTF-8-BOM，Excel 直开）
+   （可选 --translations-file <AI编译的TOP5中文摘要.json>、--summary-file <AI执笔综述.txt>）
+3. 交付文件（自动生成，在 results/ 下）：
+   - 查询报告.docx  —— 八章 Word 报告：概要/策略/统计/综述/TOP5/获取全文/下一步/附录
+   - 文献清单.csv   —— 13 列全字段（UTF-8-BOM，Excel 直开）
+   - .ris（NoteExpress/EndNote）/ .bib（Zotero）/ .gbt（GB/T 7714 中文投稿引用）
+   - 交互版 .html（年份/证据类型/关键词筛选）
 4. 用户要全文时：
    python download.py --file results/<本次>.json --limit 10
    （或 --doi "10.xxxx/xxx" 单篇、--pmid 12345678）
 ```
+
+**TOP5 中文编译双轨**（推荐主轨，零配置）：
+- 主轨：AI 在对话中直接把 TOP5 英文摘要编译成 3-5 句中文要点（保留研究设计/关键数字/结论/安全信号），写成 JSON（键=PMID）经 `--translations-file` 传入——报告第五章每篇显示"中文编译"
+- 副轨：未传时脚本自动走 translate_helper.py（任意 OpenAI 兼容端点，.env 配 LLM_API_BASE/LLM_API_KEY/LLM_MODEL，不绑定厂商；未配自动跳过不报错）
+
+**AI 执笔综述**（可选）：AI 以医学视角写第四章综述文本（**加粗**用两个星号），经 `--summary-file` 传入；未传时用 MeSH 主题聚类+结论句规则综述兜底。
 
 ## 检索式生成规范（核心，先读）
 
@@ -97,6 +106,7 @@ description: PubMed 医学文献深度检索技能：专业检索式生成（药
 | NCBI_API_KEY | 3→10 次/秒 | https://www.ncbi.nlm.nih.gov/account/settings/ 免费申请 |
 | OPENALEX_EMAIL | Unpaywall 渠道礼貌标识 | 任意真实邮箱 |
 | CORE_API_KEY | 解锁渠道 3 | https://core.ac.uk 免费申请 |
+| LLM_API_BASE/KEY/MODEL | TOP5 中文编译副轨（任意 OpenAI 兼容端点） | 可选：智谱/OpenAI/DeepSeek/Kimi/Ollama；未配走主轨或跳过 |
 
 未配置任何 Key 时功能完整可用（检索/报告/大部分下载渠道）。
 
@@ -108,6 +118,7 @@ description: PubMed 医学文献深度检索技能：专业检索式生成（药
 | pubmed_search.py | 检索引擎（批量 efetch、全字段解析）。可独立 `--json` 输出 |
 | download.py | 九级 OA 下载决策树。--doi/--pmid/--file 三种入口 |
 | if_helper.py + journal_if_map.json | 期刊 IF/分区查询（22,643 刊 JCR2025+中科院分区，静态表离线可用） |
+| translate_helper.py | TOP5 中文编译副轨（任意 OpenAI 兼容端点，主轨=AI 对话中直接编译传入） |
 | docx_benchmark_style.py | Word 报告 Benchmark 学术样式 |
 
 ## 技能边界
