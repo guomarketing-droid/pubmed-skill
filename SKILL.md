@@ -15,26 +15,35 @@ description: PubMed 医学文献深度检索技能：专业检索式生成（药
 
 ```
 1. 生成专业检索式（见「检索式生成规范」——这一步决定检索质量，不要跳过）
-2. 一条龙检索：
+2. 首次检索（先拿数据，AI 后补编译）：
    python report.py search --query "<专业检索式>" --name "<主题短名>" --years <N> --max_results <M>
    （--name 强烈建议传：主题短名作文件名，如 "GLP-1肥胖与代谢"——不传则自动从检索式提炼，可能混入英文词）
    （可选 --article_type "Randomized Controlled Trial" 等循证过滤）
-   （可选 --translations-file <AI编译的TOP5中文摘要.json>、--summary-file <AI执笔综述.txt>）
-3. 交付文件（自动生成，在 results/ 下）：
-   - 查询报告.docx  —— 八章 Word 报告：概要/策略/统计/综述/TOP5/获取全文/下一步/附录
+3. 【必做】检索完成后，AI 立即完成两项增强（零 API 成本，AI 在对话内直接做）：
+   a. 编译 TOP5 中文摘要：从 results/<本次>.json 读出评分 TOP5 文献的英文摘要，
+      AI 编译成 3-5 句中文要点（保留研究设计/关键数字/结论/安全信号），
+      写成 JSON 文件（{"PMID": "中文编译…", ...}）→ temp_translations.json
+   b. 撰写医学综述：AI 以医学视角写 2-4 段综述（**加粗**用两个星号），
+      基于检索结果的证据类型分布、MeSH 主题词、TOP5 研究发现 → temp_summary.txt
+4. 带增强参数重出报告（--input 模式不重新检索、不消耗任何 API，报告补上两增强后覆盖交付）：
+   python report.py report --input results/<本次>.json --translations-file temp_translations.json --summary-file temp_summary.txt
+5. 交付文件（自动生成，在 results/ 下）：
+   - 查询报告.docx  —— 八章 Word 报告：概要/策略/统计/AI综述/TOP5（带中文编译）/获取全文/下一步/附录
    - 文献清单.csv   —— 13 列全字段（UTF-8-BOM，Excel 直开）
    - .ris（NoteExpress/EndNote）/ .bib（Zotero）/ .gbt（GB/T 7714 中文投稿引用）
-   - 交互版 .html（年份/证据类型/关键词筛选）
-4. 用户要全文时：
+   - 交互版 .html（年份/证据类型/关键词筛选，TOP5 带中文编译）
+6. 用户要全文时：
    python download.py --file results/<本次>.json --limit 10
    （或 --doi "10.xxxx/xxx" 单篇、--pmid 12345678）
 ```
 
-**TOP5 中文编译双轨**（推荐主轨，零配置）：
-- 主轨：AI 在对话中直接把 TOP5 英文摘要编译成 3-5 句中文要点（保留研究设计/关键数字/结论/安全信号），写成 JSON（键=PMID）经 `--translations-file` 传入——报告第五章每篇显示"中文编译"
-- 副轨：未传时脚本自动走 translate_helper.py（任意 OpenAI 兼容端点，.env 配 LLM_API_BASE/LLM_API_KEY/LLM_MODEL，不绑定厂商；未配自动跳过不报错）
+**TOP5 中文编译双轨**：
+- 主轨（步骤 3a，必做）：AI 在对话中直接把 TOP5 英文摘要编译成 3-5 句中文要点，经 `--translations-file` 传入——报告第五章每篇显示"中文编译"。这是报告质量的关键增强，不要省略
+- 副轨（自动兜底）：未传时脚本走 translate_helper.py（任意 OpenAI 兼容端点，.env 配 LLM_API_BASE/LLM_API_KEY/LLM_MODEL，不绑定厂商；未配 key 自动跳过，该篇标注编译暂缺）
 
-**AI 执笔综述**（可选）：AI 以医学视角写第四章综述文本（**加粗**用两个星号），经 `--summary-file` 传入；未传时用 MeSH 主题聚类+结论句规则综述兜底。
+**AI 执笔综述**（步骤 3b，必做）：AI 以医学视角综述本批文献（当前证据格局/主要发现/研究缺口），经 `--summary-file` 传入；未传时用 MeSH 主题聚类+结论句规则综述兜底（质量明显不如 AI 执笔）。
+
+**命中数说明（用户问"库内命中 X 篇为啥只取回 N 篇"时主动解释）**：`--max_results` 是取回上限（默认 100），库内总命中是检索式在 PubMed 的匹配总数。取回的是相关性排序前 N 篇，已覆盖最相关文献；需要更全时提高 --max_results 重跑即可。
 
 ## 检索式生成规范（核心，先读）
 
