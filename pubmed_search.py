@@ -15,9 +15,45 @@ import argparse
 import os
 import json
 import re
+import time
 import xml.etree.ElementTree as ET
 from datetime import datetime
 from pathlib import Path
+
+
+_key_invalid = False  # 进程内标记：无效 Key 一旦检出，后续请求全部直接走匿名
+
+
+def _ncbi_get(url, params, api_key, timeout=30, max_retries=3):
+    """NCBI GET 统一入口：无效 Key 自动降级匿名（全进程一次警告）；429/503 错峰重试（指数退避）"""
+    global _key_invalid
+    params = dict(params)
+    if api_key and not _key_invalid:
+        params['api_key'] = api_key
+    for attempt in range(max_retries):
+        resp = requests.get(url, params=params, timeout=timeout)
+        # 400 invalid key → 降级匿名，全进程只警告一次
+        if resp.status_code == 400 and 'invalid' in resp.text.lower() and params.get('api_key'):
+            _key_invalid = True
+            print("⚠️ NCBI_API_KEY 无效，已自动降级匿名访问（免费 3 次/秒，功能不受影响）。"
+                  "修复：到 https://www.ncbi.nlm.nih.gov/account/settings/ 重新生成，"
+                  '或运行 setx NCBI_API_KEY "" 清除无效配置。', file=sys.stderr)
+            params.pop('api_key', None)
+            continue
+        # 429 = 限流：退避错峰后重试
+        if resp.status_code == 429 and attempt < max_retries - 1:
+            wait = 3 * (2 ** attempt)  # 3s → 6s → 12s
+            print(f"⏳ NCBI 限流（429），{wait} 秒后自动重试（第 {attempt + 2}/{max_retries} 次）…", file=sys.stderr)
+            time.sleep(wait)
+            continue
+        # 503 = 服务暂不可用：同样错峰重试
+        if resp.status_code == 503 and attempt < max_retries - 1:
+            wait = 5 * (2 ** attempt)
+            print(f"⏳ NCBI 暂忙（503），{wait} 秒后自动重试…", file=sys.stderr)
+            time.sleep(wait)
+            continue
+        return resp
+    return resp
 
 
 def search_pubmed(query: str, max_results: int = 100, years: int = 10,
@@ -39,13 +75,11 @@ def search_pubmed(query: str, max_results: int = 100, years: int = 10,
 
     base = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils"
 
-    # 第一步：esearch 批量拿 PMID
+    # 第一步：esearch 批量拿 PMID（_ncbi_get 统一处理无效Key降级/429错峰）
     search_params = {'db': 'pubmed', 'term': full_query, 'retmax': max_results,
                       'retmode': 'json', 'sort': 'relevance', 'retstart': 0}
-    if api_key:
-        search_params['api_key'] = api_key
     try:
-        resp = requests.get(f"{base}/esearch.fcgi", params=search_params, timeout=30)
+        resp = _ncbi_get(f"{base}/esearch.fcgi", search_params, api_key, timeout=30)
         resp.raise_for_status()
         es = resp.json().get('esearchresult', {})
         pmids = es.get('idlist', [])
@@ -54,7 +88,8 @@ def search_pubmed(query: str, max_results: int = 100, years: int = 10,
         if not pmids:
             print(f"PubMed 0 结果（总命中 {total}）检索式: {full_query}", file=sys.stderr)
             return []
-        print(f"esearch 命中 {total} 篇，取回 {len(pmids)} 个 PMID")
+        # 进度走 stderr，stdout 保持纯 JSON（--json 管道场景）
+        print(f"esearch 命中 {total} 篇，取回 {len(pmids)} 个 PMID", file=sys.stderr)
     except Exception as e:
         print(f"PubMed esearch 失败: {e}", file=sys.stderr)
         return []
@@ -64,10 +99,8 @@ def search_pubmed(query: str, max_results: int = 100, years: int = 10,
     for chunk_start in range(0, len(pmids), 200):
         chunk = pmids[chunk_start:chunk_start + 200]
         fetch_params = {'db': 'pubmed', 'id': ','.join(chunk), 'retmode': 'xml'}
-        if api_key:
-            fetch_params['api_key'] = api_key
         try:
-            fr = requests.get(f"{base}/efetch.fcgi", params=fetch_params, timeout=60)
+            fr = _ncbi_get(f"{base}/efetch.fcgi", fetch_params, api_key, timeout=60)
             fr.raise_for_status()
             papers.extend(_parse_xml(fr.content))
         except Exception as e:
@@ -90,7 +123,10 @@ def _parse_xml(content) -> list:
                 name = f"{fn.text} {ln.text}" if fn is not None and fn.text else ln.text
                 authors.append(name)
 
-        year_el = article.find('.//PubDate/Year') or article.find('.//DateCompleted/Year')
+        # 注意：Element 的 or 判断有真值歧义（DeprecationWarning），必须显式 is None
+        year_el = article.find('.//PubDate/Year')
+        if year_el is None or year_el.text is None:
+            year_el = article.find('.//DateCompleted/Year')
         year = int(year_el.text[:4]) if year_el is not None and (year_el.text or '')[:4].isdigit() else None
 
         venue_el = article.find('.//Journal/Title')
