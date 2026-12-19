@@ -618,6 +618,13 @@ def print_dialog_summary(query, papers, meta, report_docx, csv_path, n_translate
     print("[检索目标]")
     print(f"  「{query}」——PubMed 命中 {len(papers)} 篇"
           + (f"（库内总命中 {meta['total_count']} 篇）" if meta.get('total_count') else ''))
+    tc = meta.get('total_count') or 0
+    try:
+        tc = int(tc)
+    except (TypeError, ValueError):
+        tc = 0
+    if tc and len(papers) * 3 < tc:
+        print(f"  [提示] 库内共 {tc} 篇，本次取回 {len(papers)} 篇——需要更全的文献池时说「扩充到 300 篇」，AI 将提高 --max_results 重跑")
     print("[检索策略]")
     print(f"  数据源 PubMed · {meta.get('years', 10)} 年回溯 · relevance 排序")
     if meta.get('article_type'):
@@ -642,17 +649,57 @@ def print_dialog_summary(query, papers, meta, report_docx, csv_path, n_translate
     print("=" * 62)
 
 
-def run_pipeline(query, max_results=100, years=10, article_type=None, out_dir=None,
-                 translations_file=None, summary_file=None, name=None):
-    """一条龙：检索 → 全格式导出 → docx 报告 → 对话摘要"""
+DIMENSIONS = [
+    ('Randomized Controlled Trial', 0.40),
+    ('Meta-Analysis', 0.20),
+    ('Systematic Review', 0.15),
+    ('Practice Guideline', 0.10),
+]
+
+
+def search_dimensions(query, total, years, out_dir=None):
+    """循证分维度检索：RCT/Meta/SR/指南四轮独立检索 + 综合补充 → PMID 去重合并。
+    用于综述/循证场景：单轮 relevance 排序偏向 RCT，Meta/指南常排不进前列——分轮保证证据结构完整。"""
     import pubmed_search
-    papers = pubmed_search.search_pubmed(query, max_results, years, article_type)
+    papers, seen = [], set()
+    used = 0
+    for pt, ratio in DIMENSIONS:
+        quota = max(10, round(total * ratio))
+        batch = pubmed_search.search_pubmed(query, quota, years, pt)
+        new = [p for p in batch if p.get('pmid') and p['pmid'] not in seen]
+        seen.update(p.get('pmid') for p in new)
+        papers.extend(new)
+        used += len(new)
+        print(f"  维度[{pt}]: +{len(new)} 篇（累计 {used}）")
+    # 综合补充到目标
+    if used < total:
+        batch = pubmed_search.search_pubmed(query, total - used, years, None)
+        new = [p for p in batch if p.get('pmid') and p['pmid'] not in seen]
+        seen.update(p.get('pmid') for p in new)
+        papers.extend(new)
+        print(f"  维度[综合补充]: +{len(new)} 篇（合计 {len(papers)}）")
+    return papers
+
+
+def run_pipeline(query, max_results=100, years=10, article_type=None, out_dir=None,
+                 translations_file=None, summary_file=None, name=None, dimensions=False):
+    """一条龙：检索 → 全格式导出 → docx 报告 → 对话摘要。
+    dimensions=True 走循证分维度多轮合并（综述/循证场景，产出 150-300 篇）"""
+    import pubmed_search
+    if dimensions:
+        print("循证分维度检索（RCT 40% / Meta 20% / SR 15% / 指南 10% / 综合补充）：")
+        papers = search_dimensions(query, max_results, years)
+        # 库内总命中以综合轮为准
+        pubmed_search.search_pubmed(query, 1, years, None)
+        total = getattr(pubmed_search.search_pubmed, 'last_total', None) or len(papers)
+    else:
+        papers = pubmed_search.search_pubmed(query, max_results, years, article_type)
+        total = getattr(pubmed_search.search_pubmed, 'last_total', None) or len(papers)
     if not papers:
         print("0 结果，未生成交付物")
         return None
     meta = {'years': years, 'article_type': article_type, 'name': name,
-            'total_count': getattr(pubmed_search.search_pubmed, 'last_total', None) or len(papers),
-            'max_results': max_results}
+            'total_count': total, 'max_results': max_results, 'dimensions': dimensions}
     if summary_file:
         meta['ai_summary'] = Path(summary_file).read_text(encoding='utf-8').strip()
     out_dir = out_dir or str(Path(__file__).parent / "results")
@@ -679,7 +726,8 @@ def run_pipeline(query, max_results=100, years=10, article_type=None, out_dir=No
     # 原始 JSON
     json_path = Path(out_dir) / f"{stem}_{ts}.json"
     json_path.write_text(json.dumps({'query': query, 'name': name, 'years': years,
-                                      'article_type': article_type, 'total_count': meta.get('total_count'),
+                                      'article_type': article_type, 'dimensions': dimensions,
+                                      'total_count': meta.get('total_count'),
                                       'papers': papers}, ensure_ascii=False), encoding='utf-8')
     n_tr = sum(1 for _s, p, _r in top_papers(papers, 5)
                if translations_file and translations_file.get(str(p.get('pmid') or '')))
@@ -699,6 +747,7 @@ def main():
     p1.add_argument('--article_type', default=None)
     p1.add_argument('--outdir', default=None)
     p1.add_argument('--name', default=None, help='交付文件名主干（如 "GLP-1肥胖"）；未传则自动从检索式提炼短名')
+    p1.add_argument('--dimensions', action='store_true', help='循证分维度检索（RCT/Meta/SR/指南四轮+综合补充，综述/循证场景必开，产出150-300篇）')
     p1.add_argument('--translations-file', default=None,
                     help='AI 编译的 TOP5 中文摘要 JSON（键=pmid）——主轨，AI 在对话中生成后传入')
     p1.add_argument('--summary-file', default=None,
@@ -724,7 +773,8 @@ def main():
             except Exception:
                 pass
         run_pipeline(args.query, args.max_results, args.years, args.article_type,
-                     args.outdir, translations_file=tf, summary_file=sf, name=args.name)
+                     args.outdir, translations_file=tf, summary_file=sf, name=args.name,
+                     dimensions=args.dimensions)
     elif args.cmd == 'report':
         data = json.loads(Path(args.input).read_text(encoding='utf-8'))
         papers = data.get('papers') or (data.get('zh_papers', []) + data.get('en_papers', []))
