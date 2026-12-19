@@ -1,11 +1,27 @@
 ---
-name: pubmed
-version: 3.3.0
+name: "pubmed"
+version: "3.3.2"
 display_name: "PubMed 医学文献深度检索"
-display_name_en: "PubMed Medical Literature Deep Search"
-description: "PubMed 医学文献深度检索技能：专业检索式生成（药物名全拼/缩写/OR 组扩展）、循证分维度检索（RCT/Meta/系统综述/指南四轮去重合并，综述场景一次取回 250+ 篇）、批量高速抓取、全字段解析（MeSH/结构化摘要/通讯作者）、期刊 IF 与中科院分区标注（22643 刊 JCR2025 静态表）、顶刊里程碑分层评分推荐 TOP5（附中文编译）、九级 OA 免费全文下载、Word 检索报告 + CSV/RIS/BibTeX/GB-T 7714/交互 HTML 多格式自动交付。用户说「查文献」「查 PubMed」「找论文」「文献检索」「写文献综述」「找临床证据」「download full text」「查指南/共识/RCT/Meta 分析」，或提供疾病/药物/疗法主题要求检索医学文献、需要 PMID/DOI/IF 信息时，务必使用本技能——即使用户没有明确说 PubMed 也要用。"
-description_zh: "PubMed 医学文献深度检索：专业检索式自动生成（召回+59%）、循证分维度检索（RCT/Meta/指南四轮合并）、期刊 IF 分区标注、TOP5 可解释评分（附中文编译）、九级 OA 免费全文下载、Word 检索报告+CSV/RIS/BibTeX/GB-T 多格式交付。免费无配额，国内直连，即说「查文献」即可用。"
-description_en: "Deep PubMed medical literature search - professional query expansion (+59% recall), evidence-based multi-dimensional search (RCT/Meta/guideline rounds merged), journal IF and quartile annotation, explainable TOP5 ranking with Chinese translation, 9-channel free OA full-text download, Word report + CSV/RIS/BibTeX/GB-T multi-format delivery. Free, no quota, works without VPN."
+display_name_en: "PubMed Medical Literature Search"
+description: "PubMed 医学文献深度检索技能：专业检索式生成（药物名全拼/缩写/OR 组扩展）、循证分维度检索（RCT/Meta/系统综述/指南四轮去重合并，综述场景一次取回 250+ 篇）、批量高速抓取、全字段解析（MeSH/结构化摘要/通讯作者）、期刊 IF 与中科院分区标注（22643 刊 JCR2025 静态表）、顶刊里程碑分层评分推荐 TOP5（附中文编译）、九级 OA 免费全文下载、Word 检索报告 + CSV/RIS/BibTeX/GB-T 7714/交互 HTML 多格式自动交付。用户说查文献、查 PubMed、找论文、文献检索、写文献综述、找临床证据、查指南共识、download full text，或提供疾病/药物/疗法主题要求检索医学文献、需要 PMID/DOI/IF 信息时，务必使用本技能——即使用户没有明确说 PubMed 也要用。"
+description_zh: |-
+  PubMed 医学文献专业检索：
+  自动生成 PubMed 检索式，检索结果合并去重，DOI 核验。
+  对文献标记影响因子，多个数据源查询免费下载全文。
+  检索后交付 Word 报告和 CSV 文献清单，清单可直接导入 NoteExpress。
+  
+  使用方法，在对话中直接陈述需求：
+  「整理近 5 年 GLP-1 的 Meta 分析和指南」
+  「下载第 3 篇的全文」
+description_en: |-
+  Professional PubMed literature search:
+  AI generates the PubMed query, merges and deduplicates results, verifies DOIs.
+  Papers are tagged with impact factors; full texts fetched free through multiple sources.
+  Delivers a Word report and a CSV literature list that imports straight into NoteExpress.
+  
+  Usage - just state your need in the chat:
+  "Summarize GLP-1 meta-analyses and guidelines from the last 5 years"
+  "Download the full text of paper No. 3"
 ---
 
 # PubMed 医学文献深度检索 v3.0
