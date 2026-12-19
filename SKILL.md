@@ -1,5 +1,6 @@
 ---
 name: "pubmed"
+author: "Medinsight"
 version: "3.3.2"
 display_name: "PubMed 医学文献深度检索"
 display_name_en: "PubMed Medical Literature Search"
