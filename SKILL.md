@@ -16,7 +16,8 @@ description: PubMed 医学文献深度检索技能：专业检索式生成（药
 ```
 1. 生成专业检索式（见「检索式生成规范」——这一步决定检索质量，不要跳过）
 2. 一条龙检索：
-   python report.py search --query "<专业检索式>" --years <N> --max_results <M>
+   python report.py search --query "<专业检索式>" --name "<主题短名>" --years <N> --max_results <M>
+   （--name 强烈建议传：主题短名作文件名，如 "GLP-1肥胖与代谢"——不传则自动从检索式提炼，可能混入英文词）
    （可选 --article_type "Randomized Controlled Trial" 等循证过滤）
    （可选 --translations-file <AI编译的TOP5中文摘要.json>、--summary-file <AI执笔综述.txt>）
 3. 交付文件（自动生成，在 results/ 下）：
