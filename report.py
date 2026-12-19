@@ -375,6 +375,7 @@ def generate_docx_report(query, papers, meta, out_dir, translations=None, export
     style_document(doc)
 
     h = doc.add_heading('PubMed 文献检索报告', level=0)  # 简洁主标题；检索主题见「一、检索概要」检索式行
+    h.alignment = WD_ALIGN_PARAGRAPH.CENTER  # 主标题置中
     for run in h.runs:
         run.font.color.rgb = THEME
         _cjk(run, '黑体')
@@ -677,7 +678,9 @@ def run_pipeline(query, max_results=100, years=10, article_type=None, out_dir=No
         print(f"html 跳过: {str(e)[:60]}")
     # 原始 JSON
     json_path = Path(out_dir) / f"{stem}_{ts}.json"
-    json_path.write_text(json.dumps({'query': query, 'papers': papers}, ensure_ascii=False), encoding='utf-8')
+    json_path.write_text(json.dumps({'query': query, 'name': name, 'years': years,
+                                      'article_type': article_type, 'total_count': meta.get('total_count'),
+                                      'papers': papers}, ensure_ascii=False), encoding='utf-8')
     n_tr = sum(1 for _s, p, _r in top_papers(papers, 5)
                if translations_file and translations_file.get(str(p.get('pmid') or '')))
     print_dialog_summary(query, papers, meta, docx_path, export_files['csv'], n_translated=n_tr)
@@ -700,10 +703,11 @@ def main():
                     help='AI 编译的 TOP5 中文摘要 JSON（键=pmid）——主轨，AI 在对话中生成后传入')
     p1.add_argument('--summary-file', default=None,
                     help='AI 执笔综述文本文件（有则第四章替代规则聚类）')
-    p2 = sub.add_parser('report', help='对已有 JSON 补报告')
+    p2 = sub.add_parser('report', help='对已有 JSON 补报告（--input 模式：不重新检索，补中文编译/AI综述后重出）')
     p2.add_argument('--input', required=True)
     p2.add_argument('--outdir', default=None)
     p2.add_argument('--translations-file', default=None)
+    p2.add_argument('--summary-file', default=None)
     args = parser.parse_args()
 
     if args.cmd == 'search':
@@ -730,17 +734,40 @@ def main():
                 tf = json.loads(Path(args.translations_file).read_text(encoding='utf-8'))
             except Exception:
                 pass
+        sf = None
+        if args.summary_file:
+            try:
+                sf = Path(args.summary_file).read_text(encoding='utf-8').strip()
+            except Exception:
+                pass
         meta = {'years': data.get('years', 10), 'article_type': data.get('article_type'),
-                'total_count': data.get('total_count', len(papers))}
+                'name': data.get('name'), 'total_count': data.get('total_count', len(papers))}
+        if sf:
+            meta['ai_summary'] = sf
         out_dir = args.outdir or str(Path(args.input).parent)
         query = data.get('query', 'results')
-        stem2 = make_stem(query)
+        stem2 = make_stem(query, data.get('name'))
         export_files = {'csv': export_csv(papers, Path(out_dir) / f"{stem2}_{time.strftime('%m%d')}.csv")}
         export_files['ris'] = export_ris(papers, Path(out_dir) / f"{stem2}_{time.strftime('%m%d')}.ris")
         export_files['bib'] = export_bibtex(papers, Path(out_dir) / f"{stem2}_{time.strftime('%m%d')}.bib")
         export_files['gbt'] = export_gbt(papers, Path(out_dir) / f"{stem2}_{time.strftime('%m%d')}.gbt")
-        generate_docx_report(query, papers, meta, out_dir, translations=tf, export_files=export_files)
-        print("报告已生成")
+        docx_p = generate_docx_report(query, papers, meta, out_dir, translations=tf, export_files=export_files, stem=stem2)
+        try:
+            html_p = export_html(papers, query, meta, out_dir, translations=tf, stem=stem2)
+            print("报告已生成：")
+            print("  docx:", docx_p)
+            print("  html:", html_p)
+        except Exception:
+            print("  docx:", docx_p)
+        # AI 编译引导：未传 translations 时，输出 TOP5 的 PMID+摘要位置供 AI 下一步编译
+        if not tf:
+            tops = top_papers(papers, 5)
+            missing = [p for _s, p, _r in tops if str(p.get('pmid') or '') not in (tf or {})]
+            if missing:
+                print("\n【下一步·TOP5 中文编译清单】（AI 按 SKILL.md 步骤 3a 编译后经 --translations-file 传入重跑）")
+                for i, p in enumerate(missing, 1):
+                    print(f"  {i}. PMID:{p.get('pmid')} | {p['title'][:56]}")
+                print(f"（摘要全文见 {args.input} 或 TOP5 已在本对话上下文中）")
 
 
 if __name__ == "__main__":
