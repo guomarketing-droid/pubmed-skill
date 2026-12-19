@@ -142,6 +142,25 @@ def conclusion_sentence(paper):
     return ''
 
 
+def make_stem(query, name=None):
+    """文件名主干：--name 指定 > 检索式自动提炼短 slug（绝不把整条 OR 组塞进文件名）
+    "(GLP-1 OR semaglutide...) AND (obesity OR...)" → "GLP-1_obesity"
+    """
+    if name:
+        return re.sub(r'[\\/:*?"<>|]', '_', name).strip('_')[:30] or '检索结果'
+    STOP = {'or', 'and', 'not', 'the', 'of', 'in', 'with', 'for', 'to'}
+    groups = re.split(r'\s+AND\s+', query, flags=re.I)
+    parts = []
+    for g in groups[:3]:
+        g = g.strip().strip('()[]')
+        toks = [t for t in re.findall(r'[\w.-]+', g) if t.lower() not in STOP]
+        if toks:
+            parts.append('_'.join(toks[:2]))
+    stem = '_'.join(parts)
+    stem = re.sub(r'[^0-9A-Za-z一-鿿._-]', '', stem)[:30].strip('_')
+    return stem or '检索结果'
+
+
 # ---------- 导出（CSV / RIS / BibTeX / GB-T） ----------
 
 def export_csv(papers, out_path):
@@ -238,7 +257,7 @@ def export_gbt(papers, out_path):
     return str(out_path)
 
 
-def export_html(papers, query, meta, out_dir, translations=None):
+def export_html(papers, query, meta, out_dir, translations=None, stem=None):
     """交互版 HTML（Benchmark 配色，内嵌 JSON+年份/证据/关键词筛选）"""
     import html as _h
     try:
@@ -297,7 +316,8 @@ tb.innerHTML=out.map(row).join('');cnt.textContent=`${out.length} / ${D.length} 
     page = (tpl.replace("__TITLE__", _h.escape(title))
                .replace("__META__", _h.escape(meta_line))
                .replace("__DATA__", json.dumps(rows, ensure_ascii=False)))
-    out = Path(out_dir) / f"{query.replace(' ', '_')[:40]}_交互版_{time.strftime('%m%d')}.html"
+    stem = stem or make_stem(query)
+    out = Path(out_dir) / f"{stem}_交互版_{time.strftime('%m%d')}.html"
     out.write_text(page, encoding='utf-8')
     return str(out)
 
@@ -327,7 +347,7 @@ def _add_hyperlink(paragraph, url, text, bold=False):
     paragraph._p.append(hyperlink)
 
 
-def generate_docx_report(query, papers, meta, out_dir, translations=None, export_files=None):
+def generate_docx_report(query, papers, meta, out_dir, translations=None, export_files=None, stem=None):
     """Word 查询报告（主交付物）。translations=TOP5 中文编译 dict（键=pmid）"""
     from docx import Document
     from docx.shared import Pt, RGBColor
@@ -552,7 +572,8 @@ def generate_docx_report(query, papers, meta, out_dir, translations=None, export
         tail = para.add_run(f' —— {label}')
         _cjk(tail)
 
-    out = Path(out_dir) / f"{query.replace(' ', '_')[:40]}_报告_{time.strftime('%m%d')}.docx"
+    stem = stem or make_stem(query)
+    out = Path(out_dir) / f"{stem}_报告_{time.strftime('%m%d')}.docx"
     out.parent.mkdir(parents=True, exist_ok=True)
     for r_el in doc.element.body.iter(qn('w:r')):
         rPr = r_el.find(qn('w:rPr'))
@@ -570,7 +591,7 @@ def generate_docx_report(query, papers, meta, out_dir, translations=None, export
             rf.set(qn('w:eastAsia'), '宋体')
     saved = False
     for suffix in ('', '_v2', '_v3'):
-        candidate = Path(out_dir) / f"{query.replace(' ', '_')[:40]}_报告_{time.strftime('%m%d')}{suffix}.docx"
+        candidate = Path(out_dir) / f"{stem}_报告_{time.strftime('%m%d')}{suffix}.docx"
         try:
             doc.save(str(candidate))
             out = candidate
@@ -621,12 +642,12 @@ def print_dialog_summary(query, papers, meta, report_docx, csv_path, n_translate
 
 
 def run_pipeline(query, max_results=100, years=10, article_type=None, out_dir=None,
-                 translations_file=None, summary_file=None):
+                 translations_file=None, summary_file=None, name=None):
     """一条龙：检索 → 全格式导出 → docx 报告 → 对话摘要"""
     import pubmed_search
     papers = pubmed_search.search_pubmed(query, max_results, years, article_type)
     if not papers:
-        print("0 结果，未生成交交物")
+        print("0 结果，未生成交付物")
         return None
     meta = {'years': years, 'article_type': article_type,
             'total_count': getattr(pubmed_search.search_pubmed, 'last_total', None) or len(papers),
@@ -635,7 +656,7 @@ def run_pipeline(query, max_results=100, years=10, article_type=None, out_dir=No
         meta['ai_summary'] = Path(summary_file).read_text(encoding='utf-8').strip()
     out_dir = out_dir or str(Path(__file__).parent / "results")
     Path(out_dir).mkdir(parents=True, exist_ok=True)
-    stem = query.replace(' ', '_')[:40]
+    stem = make_stem(query, name)
     ts = time.strftime('%m%d')
     # 全格式导出
     export_files = {}
@@ -646,11 +667,11 @@ def run_pipeline(query, max_results=100, years=10, article_type=None, out_dir=No
     print(f"文献清单: {export_files['csv']}")
     # 主交付：Word 报告
     docx_path = generate_docx_report(query, papers, meta, out_dir,
-                                     translations=translations_file, export_files=export_files)
+                                     translations=translations_file, export_files=export_files, stem=stem)
     print(f"查询报告: {docx_path}")
     # 交互版 HTML
     try:
-        html_path = export_html(papers, query, meta, out_dir, translations=translations_file)
+        html_path = export_html(papers, query, meta, out_dir, translations=translations_file, stem=stem)
         print(f"交互报告: {html_path}")
     except Exception as e:
         print(f"html 跳过: {str(e)[:60]}")
@@ -674,6 +695,7 @@ def main():
     p1.add_argument('--years', type=int, default=10)
     p1.add_argument('--article_type', default=None)
     p1.add_argument('--outdir', default=None)
+    p1.add_argument('--name', default=None, help='交付文件名主干（如 "GLP-1肥胖"）；未传则自动从检索式提炼短名')
     p1.add_argument('--translations-file', default=None,
                     help='AI 编译的 TOP5 中文摘要 JSON（键=pmid）——主轨，AI 在对话中生成后传入')
     p1.add_argument('--summary-file', default=None,
@@ -698,7 +720,7 @@ def main():
             except Exception:
                 pass
         run_pipeline(args.query, args.max_results, args.years, args.article_type,
-                     args.outdir, translations_file=tf, summary_file=sf)
+                     args.outdir, translations_file=tf, summary_file=sf, name=args.name)
     elif args.cmd == 'report':
         data = json.loads(Path(args.input).read_text(encoding='utf-8'))
         papers = data.get('papers') or (data.get('zh_papers', []) + data.get('en_papers', []))
@@ -712,10 +734,11 @@ def main():
                 'total_count': data.get('total_count', len(papers))}
         out_dir = args.outdir or str(Path(args.input).parent)
         query = data.get('query', 'results')
-        export_files = {'csv': export_csv(papers, Path(out_dir) / f"{query.replace(' ', '_')[:40]}_{time.strftime('%m%d')}.csv")}
-        export_files['ris'] = export_ris(papers, Path(out_dir) / f"{query.replace(' ', '_')[:40]}_{time.strftime('%m%d')}.ris")
-        export_files['bib'] = export_bibtex(papers, Path(out_dir) / f"{query.replace(' ', '_')[:40]}_{time.strftime('%m%d')}.bib")
-        export_files['gbt'] = export_gbt(papers, Path(out_dir) / f"{query.replace(' ', '_')[:40]}_{time.strftime('%m%d')}.gbt")
+        stem2 = make_stem(query)
+        export_files = {'csv': export_csv(papers, Path(out_dir) / f"{stem2}_{time.strftime('%m%d')}.csv")}
+        export_files['ris'] = export_ris(papers, Path(out_dir) / f"{stem2}_{time.strftime('%m%d')}.ris")
+        export_files['bib'] = export_bibtex(papers, Path(out_dir) / f"{stem2}_{time.strftime('%m%d')}.bib")
+        export_files['gbt'] = export_gbt(papers, Path(out_dir) / f"{stem2}_{time.strftime('%m%d')}.gbt")
         generate_docx_report(query, papers, meta, out_dir, translations=tf, export_files=export_files)
         print("报告已生成")
 
